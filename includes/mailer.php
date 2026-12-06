@@ -24,7 +24,13 @@ function mail_from_name(): string
 
 function mail_api_key(): string
 {
-    return trim((string) (getenv('BREVO_API_KEY') ?: ''));
+    foreach ([getenv('BREVO_API_KEY'), $_ENV['BREVO_API_KEY'] ?? null, $_SERVER['BREVO_API_KEY'] ?? null] as $value) {
+        if (is_string($value) && trim($value) !== '') {
+            return trim($value);
+        }
+    }
+
+    return '';
 }
 
 function mail_is_configured(): bool
