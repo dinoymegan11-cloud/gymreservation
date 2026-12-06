@@ -36,6 +36,16 @@ if (request_method() === 'POST') {
         redirect('admin/settings.php');
     }
 
+    if ($action === 'send_test_email') {
+        $result = send_test_email((string) $admin['email'], full_name($admin));
+        if ($result['ok']) {
+            flash('success', 'Test email sent to ' . $admin['email'] . '. Check the inbox and spam folder.');
+        } else {
+            flash('danger', 'Test email failed: ' . ($result['error'] ?? 'unknown error'));
+        }
+        redirect('admin/settings.php');
+    }
+
     $values = [
         'gym_name' => trim((string) post('gym_name')),
         'gym_short_name' => trim((string) post('gym_short_name')),
@@ -265,6 +275,12 @@ require __DIR__ . '/../includes/header.php';
 <form method="post" id="reminder-form">
     <?= csrf_field() ?>
     <input type="hidden" name="action" value="run_reminders">
+</form>
+
+<form method="post" style="margin-top:1rem">
+    <?= csrf_field() ?>
+    <input type="hidden" name="action" value="send_test_email">
+    <button class="btn btn-secondary" type="submit">Send test email to my account</button>
 </form>
 
 <?php require __DIR__ . '/../includes/footer.php'; ?>
