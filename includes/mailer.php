@@ -22,8 +22,17 @@ function mail_from_name(): string
     return trim($name) !== '' ? trim($name) : APP_NAME;
 }
 
+function mail_api_key(): string
+{
+    return trim((string) (getenv('BREVO_API_KEY') ?: ''));
+}
+
 function mail_is_configured(): bool
 {
+    if (mail_api_key() !== '') {
+        return mail_from_address() !== '';
+    }
+
     return MAIL_HOST !== '' && MAIL_PORT > 0 && mail_from_address() !== '';
 }
 
@@ -166,6 +175,37 @@ function smtp_send(string $fromAddress, string $toAddress, string $message): voi
     }
 }
 
+function brevo_send(string $fromAddress, string $toEmail, string $toName, string $subject, string $htmlBody, string $textBody): void
+{
+    $payload = json_encode([
+        'sender' => ['name' => mail_from_name(), 'email' => $fromAddress],
+        'to' => [['email' => $toEmail, 'name' => $toName !== '' ? $toName : $toEmail]],
+        'subject' => $subject,
+        'htmlContent' => $htmlBody,
+        'textContent' => $textBody,
+    ], JSON_UNESCAPED_UNICODE);
+
+    $context = stream_context_create(['http' => [
+        'method' => 'POST',
+        'header' => "accept: application/json\r\ncontent-type: application/json\r\napi-key: " . mail_api_key() . "\r\n",
+        'content' => $payload,
+        'timeout' => MAIL_TIMEOUT,
+        'ignore_errors' => true,
+    ]]);
+
+    $response = @file_get_contents('https://api.brevo.com/v3/smtp/email', false, $context);
+    $status = 0;
+    foreach ($http_response_header ?? [] as $line) {
+        if (preg_match('#^HTTP/\S+\s+(\d{3})#', $line, $match)) {
+            $status = (int) $match[1];
+        }
+    }
+
+    if ($response === false || $status < 200 || $status >= 300) {
+        throw new RuntimeException('Brevo API error (HTTP ' . $status . '): ' . trim((string) $response));
+    }
+}
+
 function send_test_email(string $toEmail, string $toName = ''): array
 {
     $gymName = (string) setting('gym_name', APP_NAME);
@@ -173,7 +213,7 @@ function send_test_email(string $toEmail, string $toName = ''): array
     $intro = 'This is a test email from ' . $gymName . '. If you received it, decision notifications are ready to send.';
     $rows = [
         'Sent at' => $sentAt,
-        'SMTP server' => MAIL_HOST . ':' . MAIL_PORT,
+        'Delivery' => mail_api_key() !== '' ? 'Brevo API' : 'SMTP ' . MAIL_HOST . ':' . MAIL_PORT,
         'Sender' => mail_from_address(),
     ];
 
@@ -219,7 +259,19 @@ function deliver_email(string $toEmail, string $toName, string $subject, string 
     }
 
     if (!mail_is_configured()) {
-        return ['ok' => false, 'skipped' => false, 'error' => 'SMTP is not configured. Set MAIL_HOST and MAIL_FROM_ADDRESS in .env.'];
+        return ['ok' => false, 'skipped' => false, 'error' => 'Email is not configured. Set BREVO_API_KEY (or MAIL_HOST) and MAIL_FROM_ADDRESS.'];
+    }
+
+    if (mail_api_key() !== '') {
+        try {
+            brevo_send($fromAddress, $toEmail, $toName, $subject, $htmlBody, $textBody);
+
+            return ['ok' => true, 'skipped' => false, 'error' => null];
+        } catch (Throwable $exception) {
+            error_log('GymSync decision email failed: ' . $exception->getMessage());
+
+            return ['ok' => false, 'skipped' => false, 'error' => $exception->getMessage()];
+        }
     }
 
     $boundary = 'gymsync_' . bin2hex(random_bytes(12));
