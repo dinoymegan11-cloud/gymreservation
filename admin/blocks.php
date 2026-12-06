@@ -138,13 +138,28 @@ if (request_method() === 'POST') {
             $timeLabel = $startTime !== null ? format_time_range($startTime, $endTime) : 'All day';
             $dateLabel = $form['start_date'] === $form['end_date'] ? format_date($form['start_date']) : format_date($form['start_date']) . ' – ' . format_date($form['end_date']);
 
+            $cancelledCount = 0;
+            $emailFailures = 0;
+            $cancelReason = 'The gym has been marked unavailable due to ' . $form['title'] . ($form['reason'] !== '' ? ': ' . $form['reason'] : '.');
+
             foreach ($affected as $affectedReservation) {
-                $isApproved = $affectedReservation['status'] === 'approved';
+                if ($affectedReservation['status'] === 'approved') {
+                    $cancelResult = cancel_reservation($affectedReservation, $admin, $cancelReason);
+                    if (!empty($cancelResult['ok'])) {
+                        $cancelledCount++;
+                        $emailResult = $cancelResult['email_result'] ?? null;
+                        if (is_array($emailResult) && empty($emailResult['ok']) && empty($emailResult['skipped'])) {
+                            $emailFailures++;
+                        }
+                    }
+                    continue;
+                }
+
                 notify_user(
                     (int) $affectedReservation['user_id'],
-                    $isApproved ? 'Approved reservation affected by gym block' : 'Pending request affected by gym block',
-                    'The gym has been marked unavailable for ' . $affectedReservation['activity_name'] . ' on ' . $dateLabel . ' (' . $timeLabel . ') due to: ' . $form['title'] . '. ' . ($isApproved ? 'The gym administration will contact you regarding this change.' : 'Your request may be rejected or rescheduled.'),
-                    $isApproved ? 'danger' : 'warning',
+                    'Pending request affected by gym block',
+                    'The gym has been marked unavailable for ' . $affectedReservation['activity_name'] . ' on ' . $dateLabel . ' (' . $timeLabel . ') due to: ' . $form['title'] . '. Your request may be rejected or rescheduled.',
+                    'warning',
                     url('reservation_detail.php?id=' . $affectedReservation['id'])
                 );
             }
@@ -153,8 +168,16 @@ if (request_method() === 'POST') {
                 audit_log('block_affected_reservations', 'block', $blockId, [
                     'reservation_ids' => array_column($affected, 'id'),
                     'count' => count($affected),
+                    'cancelled_approved' => $cancelledCount,
                 ]);
-                flash('warning', count($affected) . ' affected reservation' . (count($affected) === 1 ? '' : 's') . ' were notified about the schedule block.');
+
+                if ($cancelledCount > 0) {
+                    $message = $cancelledCount . ' approved reservation' . ($cancelledCount === 1 ? ' was' : 's were') . ' automatically cancelled and the requester' . ($cancelledCount === 1 ? ' was' : 's were') . ' emailed.';
+                    flash($emailFailures > 0 ? 'warning' : 'success', $message);
+                    if ($emailFailures > 0) {
+                        flash('danger', $emailFailures . ' cancellation email' . ($emailFailures === 1 ? '' : 's') . ' could not be sent. Check the email settings.');
+                    }
+                }
             }
 
             redirect('admin/blocks.php');
@@ -217,7 +240,7 @@ require __DIR__ . '/../includes/header.php';
         <div class="card-header">
             <div>
                 <h2><?= $editBlock ? 'Edit blocked period' : 'Block a period' ?></h2>
-                <p>Approved and pending reservations that overlap will be notified.</p>
+                <p>Approved reservations that overlap are cancelled automatically and the requester is emailed. Pending requests are notified.</p>
             </div>
             <?php if ($editBlock): ?><a class="link-button" href="<?= e(url('admin/blocks.php')) ?>">Cancel edit</a><?php endif; ?>
         </div>

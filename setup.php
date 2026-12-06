@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/config/config.php';
 
 require_once __DIR__ . '/includes/db.php';
+require_once __DIR__ . '/includes/functions.php';
 
 $errors = [];
 $success = false;
@@ -91,10 +92,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && !$installed) {
                 'max_duration_hours' => '12',
                 'max_attendees' => '1000',
                 'auto_reminder_hours' => '24',
+                'email_notifications' => '1',
                 'allow_registration' => '1',
                 'contact_email' => 'gymnasium@ctu.edu.ph',
                 'contact_phone' => '(032) 000-0000',
                 'reservation_policy' => 'Reservations are reviewed by the gym administrator. Approved school events and regular PE classes may be given priority in accordance with university policies. Requests must be submitted at least one day before the activity whenever possible.',
+                'gym_rules' => default_gym_rules(),
             ];
 
             $settingStatement = $database->prepare(

@@ -200,11 +200,19 @@ require __DIR__ . '/includes/header.php';
         <div class="form-grid">
             <div class="form-group">
                 <label for="reg-password">Password</label>
-                <input class="form-control" type="password" id="reg-password" name="password" placeholder="At least 8 characters" autocomplete="new-password" required>
+                <div class="input-icon">
+                    <?= icon('lock') ?>
+                    <input class="form-control" type="password" id="reg-password" name="password" placeholder="At least 8 characters" autocomplete="new-password" required style="padding-right: 42px;">
+                    <button type="button" class="password-toggle" data-toggle-password="#reg-password" aria-label="Show password"><?= icon('eye') ?></button>
+                </div>
             </div>
             <div class="form-group">
                 <label for="reg-password-confirmation">Confirm password</label>
-                <input class="form-control" type="password" id="reg-password-confirmation" name="password_confirmation" placeholder="Repeat password" autocomplete="new-password" required>
+                <div class="input-icon">
+                    <?= icon('lock') ?>
+                    <input class="form-control" type="password" id="reg-password-confirmation" name="password_confirmation" placeholder="Repeat password" autocomplete="new-password" required style="padding-right: 42px;">
+                    <button type="button" class="password-toggle" data-toggle-password="#reg-password-confirmation" aria-label="Show password"><?= icon('eye') ?></button>
+                </div>
             </div>
         </div>
         <p class="form-hint">Use at least 8 characters with uppercase and lowercase letters and a number.</p>

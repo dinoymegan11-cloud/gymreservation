@@ -22,6 +22,18 @@ function asset_url(string $path = ''): string
     return url('assets/' . ltrim($path, '/'));
 }
 
+function absolute_url(string $path = ''): string
+{
+    if (defined('APP_URL') && APP_URL !== '') {
+        return APP_URL . url($path);
+    }
+
+    $scheme = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http';
+    $host = preg_replace('/[^A-Za-z0-9.\-:\[\]]/', '', (string) ($_SERVER['HTTP_HOST'] ?? 'localhost'));
+
+    return $scheme . '://' . ($host !== '' ? $host : 'localhost') . url($path);
+}
+
 function redirect(string $path, int $status = 302): never
 {
     header('Location: ' . (preg_match('#^https?://#i', $path) ? $path : url($path)), true, $status);
@@ -121,6 +133,18 @@ function save_setting(string $key, string $value): void
     );
     $statement->execute(['key' => $key, 'value' => $value]);
     settings_all(true);
+}
+
+function default_gym_rules(): string
+{
+    return implode("\n", [
+        'Use the gym only during your approved reservation schedule.',
+        'Follow gym staff instructions and respect other gym users.',
+        'Handle gym equipment carefully and return it after use.',
+        'Keep the facility clean and dispose of waste properly.',
+        'Wear appropriate sports attire and footwear for your activity.',
+        'Report damaged equipment or safety concerns to gym staff promptly.',
+    ]);
 }
 
 function current_user_id(): ?int

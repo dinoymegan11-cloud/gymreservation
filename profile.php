@@ -228,15 +228,24 @@ require __DIR__ . '/includes/header.php';
                     <div class="form-grid">
                         <div class="form-group full">
                             <label for="current_password">Current password</label>
-                            <input class="form-control" type="password" id="current_password" name="current_password" autocomplete="current-password" required>
+                            <div class="input-with-action">
+                                <input class="form-control" type="password" id="current_password" name="current_password" autocomplete="current-password" required>
+                                <button type="button" class="input-action" data-toggle-password="#current_password" aria-label="Show password"><?= icon('eye') ?></button>
+                            </div>
                         </div>
                         <div class="form-group">
                             <label for="new_password">New password</label>
-                            <input class="form-control" type="password" id="new_password" name="new_password" autocomplete="new-password" required>
+                            <div class="input-with-action">
+                                <input class="form-control" type="password" id="new_password" name="new_password" autocomplete="new-password" required>
+                                <button type="button" class="input-action" data-toggle-password="#new_password" aria-label="Show password"><?= icon('eye') ?></button>
+                            </div>
                         </div>
                         <div class="form-group">
                             <label for="confirm_password">Confirm new password</label>
-                            <input class="form-control" type="password" id="confirm_password" name="confirm_password" autocomplete="new-password" required>
+                            <div class="input-with-action">
+                                <input class="form-control" type="password" id="confirm_password" name="confirm_password" autocomplete="new-password" required>
+                                <button type="button" class="input-action" data-toggle-password="#confirm_password" aria-label="Show password"><?= icon('eye') ?></button>
+                            </div>
                         </div>
                     </div>
                     <p class="form-hint mt-2">Minimum 8 characters with uppercase and lowercase letters and at least one number.</p>

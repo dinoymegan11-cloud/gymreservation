@@ -83,6 +83,39 @@ if (request_method() === 'POST') {
         redirect('admin/users.php');
     }
 
+    if ($action === 'delete_user') {
+        $statement = db()->prepare('SELECT * FROM users WHERE id = :id');
+        $statement->execute(['id' => $targetId]);
+        $target = $statement->fetch();
+
+        if (!$target) {
+            flash('danger', 'The selected account could not be found.');
+        } elseif ((int) $target['id'] === (int) $currentUser['id']) {
+            flash('danger', 'You cannot delete your own account.');
+        } elseif ($target['role'] === 'system_admin' && $target['status'] === 'active' && active_system_admin_count((int) $target['id']) === 0) {
+            flash('danger', 'At least one active system administrator must remain.');
+        } else {
+            $reservationStatement = db()->prepare('SELECT COUNT(*) FROM reservations WHERE user_id = :id');
+            $reservationStatement->execute(['id' => (int) $target['id']]);
+            $ownedReservations = (int) $reservationStatement->fetchColumn();
+
+            if ($ownedReservations > 0) {
+                flash('danger', 'The account for ' . full_name($target) . ' cannot be deleted because it has ' . $ownedReservations . ' reservation' . ($ownedReservations === 1 ? '' : 's') . ' on record. Deactivate the account instead to preserve reservation history.');
+            } else {
+                audit_log('user_deleted', 'user', (int) $target['id'], [
+                    'name' => full_name($target),
+                    'email' => $target['email'],
+                    'role' => $target['role'],
+                ]);
+                $delete = db()->prepare('DELETE FROM users WHERE id = :id');
+                $delete->execute(['id' => (int) $target['id']]);
+                flash('success', 'The account for ' . full_name($target) . ' was deleted.');
+            }
+        }
+
+        redirect('admin/users.php');
+    }
+
     if ($action === 'reset_password') {
         $statement = db()->prepare('SELECT * FROM users WHERE id = :id');
         $statement->execute(['id' => $targetId]);
@@ -450,11 +483,17 @@ require __DIR__ . '/../includes/header.php';
                     <div class="form-grid">
                         <div class="form-group">
                             <label for="new_password">New password</label>
-                            <input class="form-control" type="password" id="new_password" name="new_password" minlength="8" required>
+                            <div class="input-with-action">
+                                <input class="form-control" type="password" id="new_password" name="new_password" minlength="8" required>
+                                <button type="button" class="input-action" data-toggle-password="#new_password" aria-label="Show password"><?= icon('eye') ?></button>
+                            </div>
                         </div>
                         <div class="form-group">
                             <label for="reset_confirm_password">Confirm new password</label>
-                            <input class="form-control" type="password" id="reset_confirm_password" name="confirm_password" minlength="8" required>
+                            <div class="input-with-action">
+                                <input class="form-control" type="password" id="reset_confirm_password" name="confirm_password" minlength="8" required>
+                                <button type="button" class="input-action" data-toggle-password="#reset_confirm_password" aria-label="Show password"><?= icon('eye') ?></button>
+                            </div>
                         </div>
                     </div>
                     <div class="form-actions"><button type="submit" class="btn btn-secondary" data-confirm="Reset this user's password?"><?= icon('lock') ?> Reset password</button></div>
@@ -530,6 +569,12 @@ require __DIR__ . '/../includes/header.php';
                                                 <input type="hidden" name="action" value="toggle_status">
                                                 <input type="hidden" name="user_id" value="<?= (int) $listUser['id'] ?>">
                                                 <button type="submit" class="table-icon-button <?= $listUser['status'] === 'active' ? 'danger' : '' ?>" title="<?= $listUser['status'] === 'active' ? 'Deactivate account' : 'Reactivate account' ?>"><?= icon($listUser['status'] === 'active' ? 'ban' : 'user-check') ?></button>
+                                            </form>
+                                            <form method="post" data-confirm="Delete <?= e(full_name($listUser)) ?>? This cannot be undone. Accounts with reservations cannot be deleted.">
+                                                <?= csrf_field() ?>
+                                                <input type="hidden" name="action" value="delete_user">
+                                                <input type="hidden" name="user_id" value="<?= (int) $listUser['id'] ?>">
+                                                <button type="submit" class="table-icon-button danger" title="Delete account"><?= icon('trash') ?></button>
                                             </form>
                                         <?php endif; ?>
                                     </div>

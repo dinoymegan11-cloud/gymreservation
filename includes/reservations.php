@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/mailer.php';
 
 function time_to_minutes(?string $time): int
 {
@@ -264,6 +265,10 @@ function generate_reference(): string
 function create_reservation(array $data, array $user): array
 {
     $validation = validate_reservation_request($data);
+    if ((string) ($data['gym_rules_acknowledged'] ?? '') !== '1') {
+        $validation['errors'][] = 'Please confirm that you have read and agree to follow the gym rules.';
+    }
+
     if ($validation['errors'] !== []) {
         return ['ok' => false, 'errors' => $validation['errors'], 'conflicts' => $validation['conflicts']];
     }
@@ -318,6 +323,8 @@ function create_reservation(array $data, array $user): array
         'date' => $validation['date'],
         'start' => $validation['start_time'],
         'end' => $validation['end_time'],
+        'gym_rules_acknowledged' => true,
+        'gym_rules_snapshot' => (string) setting('gym_rules', default_gym_rules()),
     ]);
 
     if ($validation['conflicts']['pending'] !== []) {
@@ -390,7 +397,12 @@ function approve_reservation(array $reservation, array $admin, string $note = ''
 
     notify_competing_pending($reservation);
 
-    return ['ok' => true, 'message' => 'Reservation approved and added to the official gym calendar.'];
+    $emailResult = send_request_decision_email($reservation, 'reservation', 'approved', $note);
+
+    return [
+        'ok' => true,
+        'message' => decision_email_message('Reservation approved and added to the official gym calendar.', $emailResult),
+    ];
 }
 
 function notify_competing_pending(array $approvedReservation): void
@@ -462,7 +474,12 @@ function reject_reservation(array $reservation, array $admin, string $reason): a
         url('reservation_detail.php?id=' . $reservation['id'])
     );
 
-    return ['ok' => true, 'message' => 'Reservation rejected and the requester has been notified.'];
+    $emailResult = send_request_decision_email($reservation, 'reservation', 'rejected', trim($reason));
+
+    return [
+        'ok' => true,
+        'message' => decision_email_message('Reservation rejected and the requester has been notified.', $emailResult),
+    ];
 }
 
 function cancel_reservation(array $reservation, array $actor, string $reason = ''): array
@@ -501,6 +518,7 @@ function cancel_reservation(array $reservation, array $actor, string $reason = '
         'closed_reschedule_requests' => $closedChanges,
     ]);
 
+    $emailResult = null;
     if ((int) $reservation['user_id'] !== (int) $actor['id']) {
         notify_user(
             (int) $reservation['user_id'],
@@ -509,6 +527,10 @@ function cancel_reservation(array $reservation, array $actor, string $reason = '
             'warning',
             url('reservation_detail.php?id=' . $reservation['id'])
         );
+
+        if (is_admin($actor)) {
+            $emailResult = send_request_decision_email($reservation, 'reservation', 'cancelled', trim($reason));
+        }
     }
 
     if (!is_admin($actor) || (int) $reservation['user_id'] === (int) $actor['id']) {
@@ -520,7 +542,12 @@ function cancel_reservation(array $reservation, array $actor, string $reason = '
         );
     }
 
-    return ['ok' => true, 'message' => 'Reservation cancelled.'];
+    $message = 'Reservation cancelled.';
+    if ($emailResult !== null) {
+        $message = decision_email_message('Reservation cancelled and the requester has been notified by email.', $emailResult);
+    }
+
+    return ['ok' => true, 'message' => $message, 'email_result' => $emailResult];
 }
 
 function get_pending_reschedule_for(int $reservationId): ?array
@@ -694,7 +721,12 @@ function review_reschedule_request(array $request, array $admin, string $decisio
         $updated = get_reservation((int) $reservation['id']);
         notify_competing_pending($updated);
 
-        return ['ok' => true, 'message' => 'The new schedule was approved and the calendar has been updated.'];
+        $emailResult = send_request_decision_email($updated, 'reschedule', 'approved', trim($note), $request);
+
+        return [
+            'ok' => true,
+            'message' => decision_email_message('The new schedule was approved and the calendar has been updated.', $emailResult),
+        ];
     }
 
     if ($decision === 'reject') {
@@ -726,7 +758,12 @@ function review_reschedule_request(array $request, array $admin, string $decisio
             url('reservation_detail.php?id=' . $reservation['id'])
         );
 
-        return ['ok' => true, 'message' => 'The schedule change request was rejected.'];
+        $emailResult = send_request_decision_email($reservation, 'reschedule', 'rejected', trim($note), $request);
+
+        return [
+            'ok' => true,
+            'message' => decision_email_message('The schedule change request was rejected.', $emailResult),
+        ];
     }
 
     return ['ok' => false, 'message' => 'Invalid review action.'];

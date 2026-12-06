@@ -20,6 +20,7 @@ $form = [
     'purpose' => '',
     'equipment' => '',
     'setup_notes' => '',
+    'gym_rules_acknowledged' => '0',
 ];
 $errors = [];
 
@@ -144,6 +145,13 @@ require __DIR__ . '/includes/header.php';
                         <label for="setup_notes">Additional notes for the gym staff</label>
                         <textarea class="form-control" id="setup_notes" name="setup_notes" maxlength="1000" placeholder="Any special arrangements, early access needs, or safety considerations." style="min-height:82px;"><?= e($form['setup_notes']) ?></textarea>
                     </div>
+                    <div class="form-group full">
+                        <label class="checkbox">
+                            <input type="checkbox" id="gym_rules_acknowledged" name="gym_rules_acknowledged" value="1"<?= checkbox_checked($form['gym_rules_acknowledged']) ?> required>
+                            <span>I have read and agree to follow the <a href="#gym-rules">gym rules</a>.</span>
+                        </label>
+                        <span class="form-hint">You must agree to the gym rules before submitting a reservation request.</span>
+                    </div>
                 </div>
 
                 <div class="availability-result" id="availability-check">
@@ -159,6 +167,12 @@ require __DIR__ . '/includes/header.php';
     </div>
 
     <div class="calendar-side">
+        <div class="card calendar-info-card" id="gym-rules">
+            <h3><?= icon('shield', 'icon-sm') ?> Gym rules</h3>
+            <p class="text-small" style="color:var(--text-soft);line-height:1.7;"><?= nl2br(e(setting('gym_rules', default_gym_rules()))) ?></p>
+            <p class="text-small" style="color:var(--text-soft);line-height:1.7;"><strong>Reservation policy:</strong><br><?= nl2br(e(setting('reservation_policy', 'Reservations are subject to gym administrator review and university policies.'))) ?></p>
+        </div>
+
         <div class="card calendar-info-card">
             <h3><?= icon('shield', 'icon-sm') ?> Before you submit</h3>
             <ul class="helper-list">

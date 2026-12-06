@@ -20,6 +20,7 @@ $defaults = [
     'contact_email' => '',
     'contact_phone' => '',
     'reservation_policy' => '',
+    'gym_rules' => default_gym_rules(),
     'allow_registration' => '1',
 ];
 $values = array_merge($defaults, $values);
@@ -48,6 +49,7 @@ if (request_method() === 'POST') {
         'contact_email' => trim((string) post('contact_email')),
         'contact_phone' => trim((string) post('contact_phone')),
         'reservation_policy' => trim((string) post('reservation_policy')),
+        'gym_rules' => trim((string) post('gym_rules')),
         'allow_registration' => post('allow_registration') ? '1' : '0',
     ];
 
@@ -79,6 +81,9 @@ if (request_method() === 'POST') {
     }
     if ($values['contact_email'] !== '' && !filter_var($values['contact_email'], FILTER_VALIDATE_EMAIL)) {
         $errors[] = 'Please enter a valid gym contact email.';
+    }
+    if (mb_strlen($values['gym_rules']) > 3000) {
+        $errors[] = 'Gym rules must be 3,000 characters or fewer.';
     }
 
     if ($errors === []) {
@@ -118,7 +123,7 @@ require __DIR__ . '/../includes/header.php';
 <div class="page-heading">
     <div>
         <h1>System settings</h1>
-        <p>Configure reservation rules, gym hours, contact information, and registration access.</p>
+        <p>Configure gym usage rules, reservation limits, gym hours, contact information, and registration access.</p>
     </div>
     <div class="page-actions">
         <a class="btn btn-secondary" href="<?= e(url('admin/audit.php')) ?>"><?= icon('history') ?> Audit logs</a>
@@ -157,6 +162,17 @@ require __DIR__ . '/../includes/header.php';
                             <label for="contact_phone">Contact phone</label>
                             <input class="form-control" type="text" id="contact_phone" name="contact_phone" value="<?= e($values['contact_phone']) ?>" maxlength="30">
                         </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header"><div><h2>Gym rules</h2><p>General guidelines shown to users on the dashboard and reservation form.</p></div></div>
+                <div class="card-body">
+                    <div class="form-group">
+                        <label for="gym_rules">Rules</label>
+                        <textarea class="form-control" id="gym_rules" name="gym_rules" style="min-height:180px;" maxlength="3000"><?= e($values['gym_rules']) ?></textarea>
+                        <span class="form-hint">Enter one rule per line. Edit this text whenever the gym rules change.</span>
                     </div>
                 </div>
             </div>
@@ -203,7 +219,7 @@ require __DIR__ . '/../includes/header.php';
                         <div class="form-group full">
                             <label for="reservation_policy">Reservation policy</label>
                             <textarea class="form-control" id="reservation_policy" name="reservation_policy" style="min-height:120px;" maxlength="3000"><?= e($values['reservation_policy']) ?></textarea>
-                            <span class="form-hint">Displayed to users on the reservation form and confirmation pages.</span>
+                            <span class="form-hint">Displayed on the dashboard and beside the reservation form.</span>
                         </div>
                     </div>
                     <div class="form-actions"><button type="submit" class="btn btn-primary"><?= icon('check') ?> Save settings</button></div>
@@ -250,4 +266,5 @@ require __DIR__ . '/../includes/header.php';
     <?= csrf_field() ?>
     <input type="hidden" name="action" value="run_reminders">
 </form>
+
 <?php require __DIR__ . '/../includes/footer.php'; ?>

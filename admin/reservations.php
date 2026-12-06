@@ -28,12 +28,30 @@ $statusFilter = (string) query('status', '');
 $search = trim((string) query('search', ''));
 $dateFrom = trim((string) query('date_from', ''));
 $dateTo = trim((string) query('date_to', ''));
+$requesterFilter = max(0, (int) query('requester', 0));
+$eventTypeFilter = (string) query('event_type', '');
 $page = max(1, (int) query('page', 1));
 $perPage = 12;
 $allowedStatuses = ['pending', 'approved', 'rejected', 'cancelled', 'completed'];
+$allowedEventTypes = ['class', 'sports', 'school_event', 'organization', 'meeting', 'other'];
 
 if (!in_array($statusFilter, $allowedStatuses, true)) {
     $statusFilter = '';
+}
+if (!in_array($eventTypeFilter, $allowedEventTypes, true)) {
+    $eventTypeFilter = '';
+}
+
+$requesterStatement = db()->query(
+    'SELECT DISTINCT u.id, u.first_name, u.last_name, u.email
+     FROM users u
+     JOIN reservations r ON r.user_id = u.id
+     ORDER BY u.first_name ASC, u.last_name ASC, u.email ASC'
+);
+$requesters = $requesterStatement->fetchAll();
+$requesterIds = array_map('intval', array_column($requesters, 'id'));
+if ($requesterFilter > 0 && !in_array($requesterFilter, $requesterIds, true)) {
+    $requesterFilter = 0;
 }
 
 $where = ['1 = 1'];
@@ -60,6 +78,16 @@ if ($dateFrom !== '') {
 if ($dateTo !== '') {
     $where[] = 'r.reservation_date <= :date_to';
     $params['date_to'] = $dateTo;
+}
+
+if ($requesterFilter > 0) {
+    $where[] = 'r.user_id = :requester';
+    $params['requester'] = $requesterFilter;
+}
+
+if ($eventTypeFilter !== '') {
+    $where[] = 'r.event_type = :event_type';
+    $params['event_type'] = $eventTypeFilter;
 }
 
 $whereSql = implode(' AND ', $where);
@@ -148,6 +176,30 @@ require __DIR__ . '/../includes/header.php';
         <input class="form-control" type="search" name="search" value="<?= e($search) ?>" placeholder="Search activity, requester, organization, reference">
     </div>
     <div class="form-group">
+        <label for="requester-filter">Requester</label>
+        <select class="form-control" id="requester-filter" name="requester">
+            <option value="0">All requesters</option>
+            <?php foreach ($requesters as $requester): ?>
+                <?php $requesterId = (int) $requester['id']; ?>
+                <?php $requesterName = trim($requester['first_name'] . ' ' . $requester['last_name']); ?>
+                <option value="<?= $requesterId ?>"<?= option_selected((string) $requesterFilter, (string) $requesterId) ?>>
+                    <?= e($requesterName . ' (' . $requester['email'] . ')') ?>
+                </option>
+            <?php endforeach; ?>
+        </select>
+    </div>
+    <div class="form-group">
+        <label for="event-type-filter">Event / activity type</label>
+        <select class="form-control" id="event-type-filter" name="event_type">
+            <option value="">All event types</option>
+            <?php foreach ($allowedEventTypes as $eventType): ?>
+                <option value="<?= e($eventType) ?>"<?= option_selected($eventTypeFilter, $eventType) ?>>
+                    <?= e(event_type_label($eventType)) ?>
+                </option>
+            <?php endforeach; ?>
+        </select>
+    </div>
+    <div class="form-group">
         <label for="status-filter">Status</label>
         <select class="form-control" id="status-filter" name="status">
             <option value="">All statuses</option>
@@ -165,7 +217,7 @@ require __DIR__ . '/../includes/header.php';
         <input class="form-control" type="date" id="date_to" name="date_to" value="<?= e($dateTo) ?>">
     </div>
     <button type="submit" class="btn btn-secondary"><?= icon('filter') ?> Apply</button>
-    <?php if ($search !== '' || $statusFilter !== '' || $dateFrom !== '' || $dateTo !== ''): ?>
+    <?php if ($search !== '' || $statusFilter !== '' || $dateFrom !== '' || $dateTo !== '' || $requesterFilter > 0 || $eventTypeFilter !== ''): ?>
         <a class="btn btn-ghost" href="<?= e(url('admin/reservations.php')) ?>">Clear</a>
     <?php endif; ?>
 </form>

@@ -421,7 +421,10 @@ if ($isAdmin) {
             </div>
             <span class="stat-icon"><?= icon('shield') ?></span>
         </div>
-        <p class="text-small" style="color:var(--text-soft);line-height:1.7;"><?= e(setting('reservation_policy', 'Reservations are subject to gym administrator review and university policies.')) ?></p>
+        <p class="text-small text-muted" style="margin-bottom:4px;">Gym rules</p>
+        <p class="text-small" style="color:var(--text-soft);line-height:1.7;"><?= nl2br(e(setting('gym_rules', default_gym_rules()))) ?></p>
+        <p class="text-small text-muted" style="margin-bottom:4px;">Reservation policy</p>
+        <p class="text-small" style="color:var(--text-soft);line-height:1.7;"><?= nl2br(e(setting('reservation_policy', 'Reservations are subject to gym administrator review and university policies.'))) ?></p>
         <div class="info-row"><span>Operating hours</span><strong><?= e(format_time(setting('opening_time', '06:00'))) ?> – <?= e(format_time(setting('closing_time', '22:00'))) ?></strong></div>
         <div class="info-row"><span>Buffer between bookings</span><strong><?= (int) setting_int('buffer_minutes', 0) ?> minutes</strong></div>
         <div class="info-row"><span>Booking window</span><strong>Up to <?= (int) setting_int('max_advance_days', 90) ?> days ahead</strong></div>
