@@ -41,7 +41,7 @@ if (request_method() === 'POST') {
         if ($result['ok']) {
             flash('success', 'Test email sent to ' . $admin['email'] . '. Check the inbox and spam folder.');
         } else {
-            flash('danger', 'Test email failed (' . (mail_api_key() !== '' ? 'Brevo API, key length ' . strlen(mail_api_key()) : 'SMTP, BREVO_API_KEY not found or empty') . '): ' . ($result['error'] ?? 'unknown error'));
+            flash('danger', 'Test email failed: ' . ($result['error'] ?? 'unknown error'));
         }
         redirect('admin/settings.php');
     }
